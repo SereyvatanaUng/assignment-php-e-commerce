@@ -1,0 +1,11 @@
+{
+  "name": "php-ecommerce",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "tailwindcss -i ./assets/css/input.css -o ./public/css/output.css",
+    "watch": "tailwindcss -i ./assets/css/input.css -o ./public/css/output.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0"
+  }
+}
