@@ -3,24 +3,43 @@ require_once '../includes/config.php';
 require_once '../includes/functions.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // In a real application, you would:
-    // 1. Validate all input data
-    // 2. Save order to database
-    // 3. Process payment
-    // 4. Send confirmation email
-    
-    // For now, just clear the cart and redirect to success page
-    $_SESSION['order_data'] = [
+    $customerData = [
         'name' => $_POST['name'],
         'email' => $_POST['email'],
-        'total' => getCartTotal(),
-        'items' => getCartItems(),
-        'order_number' => 'ORD-' . strtoupper(substr(md5(time()), 0, 8))
+        'phone' => $_POST['phone'],
+        'address' => $_POST['address'],
+        'city' => $_POST['city'],
+        'zip' => $_POST['zip'],
+        'country' => $_POST['country']
     ];
     
-    unset($_SESSION['cart']);
-    header('Location: order-success.php');
-    exit;
+    $cartItems = getCartItems();
+    
+    if (empty($cartItems)) {
+        header('Location: cart.php');
+        exit;
+    }
+    
+    $orderResult = createOrder($customerData, $cartItems);
+    
+    if ($orderResult) {
+        $_SESSION['order_data'] = [
+            'order_id' => $orderResult['order_id'],
+            'order_number' => $orderResult['order_number'],
+            'name' => $customerData['name'],
+            'email' => $customerData['email'],
+            'total' => $orderResult['total'],
+            'items' => $cartItems
+        ];
+        
+        unset($_SESSION['cart']);
+        header('Location: order-success.php');
+        exit;
+    } else {
+        $_SESSION['error'] = 'Failed to process order. Please try again.';
+        header('Location: checkout.php');
+        exit;
+    }
 }
 
 header('Location: checkout.php');

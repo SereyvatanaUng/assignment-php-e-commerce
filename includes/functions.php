@@ -1,68 +1,47 @@
 <?php
-// Helper Functions
+require_once 'database.php';
 
-function getProducts() {
-    return [
-        [
-            'id' => 1,
-            'name' => 'Wireless Headphones',
-            'price' => 99.99,
-            'image' => 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400',
-            'description' => 'Premium wireless headphones with noise cancellation'
-        ],
-        [
-            'id' => 2,
-            'name' => 'Smart Watch',
-            'price' => 249.99,
-            'image' => 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400',
-            'description' => 'Feature-rich smartwatch with health tracking'
-        ],
-        [
-            'id' => 3,
-            'name' => 'Laptop Backpack',
-            'price' => 79.99,
-            'image' => 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400',
-            'description' => 'Durable backpack with laptop compartment'
-        ],
-        [
-            'id' => 4,
-            'name' => 'Bluetooth Speaker',
-            'price' => 59.99,
-            'image' => 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=400',
-            'description' => 'Portable speaker with amazing sound quality'
-        ],
-        [
-            'id' => 5,
-            'name' => 'Wireless Mouse',
-            'price' => 29.99,
-            'image' => 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400',
-            'description' => 'Ergonomic wireless mouse for productivity'
-        ],
-        [
-            'id' => 6,
-            'name' => 'USB-C Hub',
-            'price' => 49.99,
-            'image' => 'https://images.unsplash.com/photo-1625948515291-69613efd103f?w=400',
-            'description' => 'Multi-port USB-C hub with fast data transfer'
-        ]
-    ];
+function getDB()
+{
+    $database = new Database();
+    return $database->connect();
 }
 
-function getProductById($id) {
-    $products = getProducts();
-    foreach ($products as $product) {
-        if ($product['id'] == $id) {
-            return $product;
-        }
+function getProducts()
+{
+    try {
+        $db = getDB();
+        $query = "SELECT * FROM products WHERE stock > 0 ORDER BY id";
+        $stmt = $db->prepare($query);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        error_log("Error fetching products: " . $e->getMessage());
+        return [];
     }
-    return null;
 }
 
-function addToCart($productId) {
+function getProductById($id)
+{
+    try {
+        $db = getDB();
+        $query = "SELECT * FROM products WHERE id = :id";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        error_log("Error fetching product: " . $e->getMessage());
+        return null;
+    }
+}
+
+function addToCart($productId)
+{
     if (!isset($_SESSION['cart'])) {
         $_SESSION['cart'] = [];
     }
-    
+
     if (isset($_SESSION['cart'][$productId])) {
         $_SESSION['cart'][$productId]++;
     } else {
@@ -70,13 +49,15 @@ function addToCart($productId) {
     }
 }
 
-function removeFromCart($productId) {
+function removeFromCart($productId)
+{
     if (isset($_SESSION['cart'][$productId])) {
         unset($_SESSION['cart'][$productId]);
     }
 }
 
-function updateCartQuantity($productId, $quantity) {
+function updateCartQuantity($productId, $quantity)
+{
     if ($quantity <= 0) {
         removeFromCart($productId);
     } else {
@@ -84,7 +65,8 @@ function updateCartQuantity($productId, $quantity) {
     }
 }
 
-function getCartTotal() {
+function getCartTotal()
+{
     $total = 0;
     if (isset($_SESSION['cart'])) {
         foreach ($_SESSION['cart'] as $productId => $quantity) {
@@ -97,7 +79,8 @@ function getCartTotal() {
     return $total;
 }
 
-function getCartItems() {
+function getCartItems()
+{
     $items = [];
     if (isset($_SESSION['cart'])) {
         foreach ($_SESSION['cart'] as $productId => $quantity) {
@@ -110,4 +93,99 @@ function getCartItems() {
     }
     return $items;
 }
-?>
+
+function createOrGetCustomer($name, $email, $phone)
+{
+    try {
+        $db = getDB();
+
+        $query = "SELECT id FROM customers WHERE email = :email";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':email', $email);
+        $stmt->execute();
+        $customer = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($customer) {
+            return $customer['id'];
+        }
+
+        $query = "INSERT INTO customers (name, email, phone) VALUES (:name, :email, :phone) RETURNING id";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':name', $name);
+        $stmt->bindParam(':email', $email);
+        $stmt->bindParam(':phone', $phone);
+        $stmt->execute();
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $result['id'];
+    } catch (PDOException $e) {
+        error_log("Error creating customer: " . $e->getMessage());
+        return false;
+    }
+}
+
+function createOrder($customerData, $cartItems)
+{
+    try {
+        $db = getDB();
+        $db->beginTransaction();
+
+        $customerId = createOrGetCustomer(
+            $customerData['name'],
+            $customerData['email'],
+            $customerData['phone']
+        );
+
+        if (!$customerId) {
+            throw new Exception("Failed to create customer");
+        }
+
+        $orderNumber = 'ORD-' . strtoupper(substr(md5(time() . $customerId), 0, 8));
+        $total = getCartTotal();
+
+        $query = "INSERT INTO orders (customer_id, order_number, total_amount, shipping_address, city, zip_code, country, status) 
+                  VALUES (:customer_id, :order_number, :total_amount, :address, :city, :zip, :country, 'pending') 
+                  RETURNING id";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':customer_id', $customerId);
+        $stmt->bindParam(':order_number', $orderNumber);
+        $stmt->bindParam(':total_amount', $total);
+        $stmt->bindParam(':address', $customerData['address']);
+        $stmt->bindParam(':city', $customerData['city']);
+        $stmt->bindParam(':zip', $customerData['zip']);
+        $stmt->bindParam(':country', $customerData['country']);
+        $stmt->execute();
+        $orderResult = $stmt->fetch(PDO::FETCH_ASSOC);
+        $orderId = $orderResult['id'];
+
+        $query = "INSERT INTO order_items (order_id, product_id, quantity, price) 
+                  VALUES (:order_id, :product_id, :quantity, :price)";
+        $stmt = $db->prepare($query);
+
+        foreach ($cartItems as $item) {
+            $stmt->bindParam(':order_id', $orderId);
+            $stmt->bindParam(':product_id', $item['id']);
+            $stmt->bindParam(':quantity', $item['quantity']);
+            $stmt->bindParam(':price', $item['price']);
+            $stmt->execute();
+
+            $updateQuery = "UPDATE products SET stock = stock - :quantity WHERE id = :product_id";
+            $updateStmt = $db->prepare($updateQuery);
+            $updateStmt->bindParam(':quantity', $item['quantity']);
+            $updateStmt->bindParam(':product_id', $item['id']);
+            $updateStmt->execute();
+        }
+
+        $db->commit();
+
+        return [
+            'order_id' => $orderId,
+            'order_number' => $orderNumber,
+            'total' => $total
+        ];
+    } catch (Exception $e) {
+        $db->rollBack();
+        error_log("Error creating order: " . $e->getMessage());
+        return false;
+    }
+}
