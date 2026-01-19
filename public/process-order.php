@@ -13,9 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'country' => $_POST['country']
     ];
     
-    $cartItems = getCartItems();
+    // Get selected items from session
+    $cartItems = isset($_SESSION['checkout_items']) ? $_SESSION['checkout_items'] : [];
     
     if (empty($cartItems)) {
+        $_SESSION['error_message'] = 'No items to checkout';
         header('Location: cart.php');
         exit;
     }
@@ -32,7 +34,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'items' => $cartItems
         ];
         
-        unset($_SESSION['cart']);
+        // Remove checked out items from cart
+        foreach ($cartItems as $item) {
+            removeFromCart($item['id']);
+        }
+        
+        // Clear checkout items from session
+        unset($_SESSION['checkout_items']);
+        
         header('Location: order-success.php');
         exit;
     } else {

@@ -49,6 +49,20 @@ function addToCart($productId)
     }
 }
 
+// New function: Add to cart with specific quantity
+function addToCartWithQuantity($productId, $quantity)
+{
+    if (!isset($_SESSION['cart'])) {
+        $_SESSION['cart'] = [];
+    }
+
+    if (isset($_SESSION['cart'][$productId])) {
+        $_SESSION['cart'][$productId] += $quantity;
+    } else {
+        $_SESSION['cart'][$productId] = $quantity;
+    }
+}
+
 function removeFromCart($productId)
 {
     if (isset($_SESSION['cart'][$productId])) {
@@ -141,13 +155,21 @@ function createOrder($customerData, $cartItems)
         }
 
         $orderNumber = 'ORD-' . strtoupper(substr(md5(time() . $customerId), 0, 8));
-        $total = getCartTotal();
 
-        $query = "INSERT INTO orders (customer_id, order_number, total_amount, shipping_address, city, zip_code, country, status) 
-                  VALUES (:customer_id, :order_number, :total_amount, :address, :city, :zip, :country, 'pending') 
+        // FIXED: Calculate total from the actual cart items being ordered, not all cart items
+        $total = 0;
+        foreach ($cartItems as $item) {
+            $total += $item['price'] * $item['quantity'];
+        }
+
+        $userId = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : null;
+
+        $query = "INSERT INTO orders (customer_id, user_id, order_number, total_amount, shipping_address, city, zip_code, country, status) 
+                  VALUES (:customer_id, :user_id, :order_number, :total_amount, :address, :city, :zip, :country, 'pending') 
                   RETURNING id";
         $stmt = $db->prepare($query);
         $stmt->bindParam(':customer_id', $customerId);
+        $stmt->bindParam(':user_id', $userId);
         $stmt->bindParam(':order_number', $orderNumber);
         $stmt->bindParam(':total_amount', $total);
         $stmt->bindParam(':address', $customerData['address']);
@@ -163,10 +185,13 @@ function createOrder($customerData, $cartItems)
         $stmt = $db->prepare($query);
 
         foreach ($cartItems as $item) {
+            $currentProduct = getProductById($item['id']);
+            $currentPrice = $currentProduct['price'];
+
             $stmt->bindParam(':order_id', $orderId);
             $stmt->bindParam(':product_id', $item['id']);
             $stmt->bindParam(':quantity', $item['quantity']);
-            $stmt->bindParam(':price', $item['price']);
+            $stmt->bindParam(':price', $currentPrice);
             $stmt->execute();
 
             $updateQuery = "UPDATE products SET stock = stock - :quantity WHERE id = :product_id";
@@ -187,5 +212,54 @@ function createOrder($customerData, $cartItems)
         $db->rollBack();
         error_log("Error creating order: " . $e->getMessage());
         return false;
+    }
+}
+
+function getOrderById($orderId)
+{
+    try {
+        $db = getDB();
+
+        $query = "SELECT o.*, c.name as customer_name, c.email as customer_email 
+                  FROM orders o 
+                  LEFT JOIN customers c ON o.customer_id = c.id 
+                  WHERE o.id = :order_id";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':order_id', $orderId);
+        $stmt->execute();
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($order) {
+            $query = "SELECT oi.*, p.name as product_name, p.image 
+                      FROM order_items oi 
+                      JOIN products p ON oi.product_id = p.id 
+                      WHERE oi.order_id = :order_id";
+            $stmt = $db->prepare($query);
+            $stmt->bindParam(':order_id', $orderId);
+            $stmt->execute();
+            $order['items'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        return $order;
+    } catch (PDOException $e) {
+        error_log("Error fetching order: " . $e->getMessage());
+        return null;
+    }
+}
+
+function getCustomerOrders($userId)
+{
+    try {
+        $db = getDB();
+
+        $query = "SELECT * FROM orders WHERE user_id = :user_id ORDER BY created_at DESC";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(':user_id', $userId);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        error_log("Error fetching customer orders: " . $e->getMessage());
+        return [];
     }
 }

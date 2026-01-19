@@ -24,14 +24,18 @@ include '../includes/header.php';
         foreach ($products as $product):
         ?>
         <div class="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-2xl transition">
-            <img src="<?php echo $product['image']; ?>" alt="<?php echo $product['name']; ?>" class="w-full h-64 object-cover">
+            <a href="product-detail.php?id=<?php echo $product['id']; ?>">
+                <img src="<?php echo $product['image']; ?>" alt="<?php echo $product['name']; ?>" class="w-full h-64 object-cover hover:scale-105 transition">
+            </a>
             <div class="p-6">
-                <h3 class="text-xl font-bold text-gray-800 mb-2"><?php echo $product['name']; ?></h3>
+                <a href="product-detail.php?id=<?php echo $product['id']; ?>">
+                    <h3 class="text-xl font-bold text-gray-800 mb-2 hover:text-blue-600 transition"><?php echo $product['name']; ?></h3>
+                </a>
                 <p class="text-gray-600 mb-4"><?php echo $product['description']; ?></p>
                 <div class="flex justify-between items-center">
                     <span class="text-2xl font-bold text-blue-600">$<?php echo number_format($product['price'], 2); ?></span>
-                    <a href="add-to-cart.php?id=<?php echo $product['id']; ?>" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
-                        Add to Cart
+                    <a href="product-detail.php?id=<?php echo $product['id']; ?>" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
+                        View Details
                     </a>
                 </div>
             </div>

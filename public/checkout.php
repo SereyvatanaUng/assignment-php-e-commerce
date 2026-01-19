@@ -1,21 +1,55 @@
 <?php
 require_once '../includes/config.php';
+require_once '../includes/auth.php';
 require_once '../includes/functions.php';
+
+requireLogin();
 
 $pageTitle = 'Checkout';
 include '../includes/header.php';
 
-$cartItems = getCartItems();
-$total = getCartTotal();
+// Get selected items from POST
+$selectedItems = [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['selected_items'])) {
+    $selectedItemIds = $_POST['selected_items'];
+    $allCartItems = getCartItems();
+    
+    // Filter cart items to only include selected ones
+    foreach ($allCartItems as $item) {
+        if (in_array($item['id'], $selectedItemIds)) {
+            $selectedItems[] = $item;
+        }
+    }
+}
 
-if (empty($cartItems)) {
+// If no items selected, redirect back to cart
+if (empty($selectedItems)) {
+    $_SESSION['error_message'] = 'Please select items to checkout';
     header('Location: cart.php');
     exit;
 }
+
+// Calculate total for selected items only
+$total = 0;
+foreach ($selectedItems as $item) {
+    $total += $item['price'] * $item['quantity'];
+}
+
+// Store selected items in session for processing
+$_SESSION['checkout_items'] = $selectedItems;
 ?>
 
 <main class="max-w-4xl mx-auto px-4 py-12">
     <h1 class="text-4xl font-bold text-gray-800 mb-8">Checkout</h1>
+    
+    <?php if (isset($_SESSION['error_message'])): ?>
+    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+        <?php 
+        echo htmlspecialchars($_SESSION['error_message']); 
+        unset($_SESSION['error_message']);
+        ?>
+    </div>
+    <?php endif; ?>
     
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
         <!-- Checkout Form -->
@@ -68,7 +102,7 @@ if (empty($cartItems)) {
         <div class="bg-white rounded-xl shadow-lg p-6">
             <h2 class="text-2xl font-bold text-gray-800 mb-6">Order Summary</h2>
             <div class="space-y-4">
-                <?php foreach ($cartItems as $item): ?>
+                <?php foreach ($selectedItems as $item): ?>
                 <div class="flex justify-between items-center pb-4 border-b border-gray-200">
                     <div class="flex items-center">
                         <img src="<?php echo $item['image']; ?>" alt="<?php echo $item['name']; ?>" class="w-16 h-16 object-cover rounded">
