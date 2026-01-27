@@ -2,9 +2,9 @@
 class Database {
     private $host = '127.0.0.1';
     private $port = '5432';
-    private $dbname = 'php-e-commerce';
+    private $dbname = 'test';
     private $username = 'postgres';
-    private $password = '19052003';
+    private $password = 'test';
     private $conn;
     
     public function connect() {
