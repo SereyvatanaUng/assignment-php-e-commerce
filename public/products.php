@@ -36,8 +36,12 @@ $products = getProducts();
                         <a href="product-detail.php?id=<?php echo $product['id']; ?>" class="flex-1 bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition text-sm text-center">
                             View Details
                         </a>
-                        <?php if (!isAdmin()): ?>
+                        <?php if (isLoggedIn() && !isAdmin()): ?>
                             <a href="add-to-cart.php?id=<?php echo $product['id']; ?>" class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm text-center">
+                                Quick Add
+                            </a>
+                        <?php elseif (!isLoggedIn()): ?>
+                            <a href="login.php?redirect=<?php echo urlencode('product-detail.php?id=' . $product['id']); ?>" class="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm text-center">
                                 Quick Add
                             </a>
                         <?php endif; ?>

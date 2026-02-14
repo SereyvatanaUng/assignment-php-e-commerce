@@ -18,6 +18,13 @@ if (!$product) {
 
 // Handle add to cart with quantity
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['quantity'])) {
+    // Check if user is logged in
+    if (!isLoggedIn()) {
+        $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'];
+        header('Location: login.php');
+        exit;
+    }
+    
     if (!isAdmin()) {
         $quantity = max(1, (int)$_POST['quantity']);
         addToCartWithQuantity($productId, $quantity);
@@ -75,8 +82,8 @@ include '../includes/header.php';
                 </p>
             </div>
             
-            <?php if (!isAdmin() && $product['stock'] > 0): ?>
-            <!-- Add to Cart Form -->
+            <?php if (isLoggedIn() && !isAdmin() && $product['stock'] > 0): ?>
+            <!-- Add to Cart Form (Logged in customers only) -->
             <form method="POST" class="space-y-4">
                 <div>
                     <label class="block text-gray-700 font-semibold mb-2">Quantity</label>
@@ -99,6 +106,15 @@ include '../includes/header.php';
                     Add to Cart
                 </button>
             </form>
+            <?php elseif (!isLoggedIn() && $product['stock'] > 0): ?>
+            <!-- Login Required Message -->
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <p class="text-blue-800 mb-3">Please login to add products to your cart</p>
+                <a href="login.php?redirect=<?php echo urlencode($_SERVER['REQUEST_URI']); ?>" 
+                   class="w-full block text-center bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition">
+                    Login to Purchase
+                </a>
+            </div>
             <?php elseif (isAdmin()): ?>
             <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                 <p class="text-yellow-800">Admin users cannot purchase products. Go to <a href="/admin/dashboard.php" class="font-semibold underline">Admin Dashboard</a> to manage inventory.</p>
@@ -132,7 +148,7 @@ function increaseQuantity() {
 }
 
 // Prevent manual input beyond limits
-document.getElementById('quantity').addEventListener('input', function() {
+document.getElementById('quantity')?.addEventListener('input', function() {
     const value = parseInt(this.value);
     if (value < 1) this.value = 1;
     if (value > maxStock) this.value = maxStock;

@@ -15,8 +15,8 @@
                 </div>
                 <div>
                     <h4 class="text-lg font-semibold mb-4">Contact</h4>
-                    <p class="text-gray-400">Email: info@example.com</p>
-                    <p class="text-gray-400">Phone: (123) 456-7890</p>
+                    <p class="text-gray-400">Email: my-e-commerce@example.com</p>
+                    <p class="text-gray-400">Phone: (+885) 96 567 382 1</p>
                 </div>
             </div>
             <div class="border-t border-gray-700 mt-8 pt-8 text-center text-gray-400">
